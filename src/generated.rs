@@ -2637,6 +2637,9 @@ where
         let last_record = header >> 31 == 1;
         let len = u64::from(header & 0x7fff_ffff);
         if last_record {
+            if len > r.limits.len {
+                return Err(Error::LengthLimitExceeded);
+            }
             // Read the record in the frame, capping the read at the length in
             // the header so that the record cannot read into the next frame.
             r.with_len_cap(len, |r| {
@@ -2646,11 +2649,11 @@ where
                 // frame. This matches the behaviour of the xdrpp parser used by
                 // stellar-core.
                 let remaining = r.inner.limit();
+                r.consume_len(remaining)?;
                 let discarded = std::io::copy(&mut r.inner, &mut std::io::sink())?;
                 if discarded != remaining {
                     return Err(Error::Io(std::io::ErrorKind::UnexpectedEof.into()));
                 }
-                r.consume_len(remaining)?;
                 Ok(Self(t))
             })
         } else {

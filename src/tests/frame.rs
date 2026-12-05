@@ -109,3 +109,65 @@ fn frame_read_multi_frame_with_incorrect_len_in_header() {
     let v4 = Frame::<PublicKey>::read_xdr(&mut limited);
     assert_eq!(v4, Err(Error::Io(std::io::ErrorKind::UnexpectedEof.into())));
 }
+
+#[test]
+fn frame_read_rejects_oversized_header_without_draining_stream() {
+    struct CountingReader<R> {
+        inner: R,
+        bytes_read: usize,
+    }
+
+    impl<R: std::io::Read> std::io::Read for CountingReader<R> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let n = self.inner.read(buf)?;
+            self.bytes_read += n;
+            Ok(n)
+        }
+    }
+
+    // Last-fragment frame header declaring maximum length (2 GiB - 1), backed by
+    // 64 KiB of trailing bytes so the test stays fast even if the stream were drained.
+    let header = 0xffff_ffff_u32.to_be_bytes();
+    let stream = std::io::Read::chain(
+        Cursor::new(header),
+        std::io::Read::take(std::io::repeat(0u8), 65_536),
+    );
+    let mut reader = CountingReader {
+        inner: stream,
+        bytes_read: 0,
+    };
+    let mut limited = Limited::new(&mut reader, Limits::len(16));
+
+    let res = Frame::<u32>::read_xdr(&mut limited);
+    assert_eq!(res, Err(Error::LengthLimitExceeded));
+    assert_eq!(
+        reader.bytes_read, 4,
+        "must reject after reading only the 4-byte header without draining payload/padding"
+    );
+
+    // Exact boundary check: 4-byte header + 4-byte u32 + 4-byte trailing padding = 12 bytes.
+    let mut exact_frame = Vec::new();
+    exact_frame.extend_from_slice(&(0x8000_0000_u32 | 8).to_be_bytes());
+    exact_frame.extend_from_slice(&42u32.to_be_bytes());
+    exact_frame.extend_from_slice(&[0u8; 4]);
+
+    let mut exact_reader = CountingReader {
+        inner: Cursor::new(&exact_frame),
+        bytes_read: 0,
+    };
+    assert_eq!(
+        Frame::<u32>::read_xdr(&mut Limited::new(&mut exact_reader, Limits::len(12))),
+        Ok(Frame(42))
+    );
+    assert_eq!(exact_reader.bytes_read, 12);
+
+    let mut short_limit_reader = CountingReader {
+        inner: Cursor::new(&exact_frame),
+        bytes_read: 0,
+    };
+    assert_eq!(
+        Frame::<u32>::read_xdr(&mut Limited::new(&mut short_limit_reader, Limits::len(11))),
+        Err(Error::LengthLimitExceeded)
+    );
+    assert_eq!(short_limit_reader.bytes_read, 4);
+}

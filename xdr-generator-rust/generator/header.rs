@@ -521,8 +521,13 @@ where
 
     /// Construct the type from the XDR bytes base64 encoded.
     ///
-    /// An error is returned if the bytes are not completely consumed by the
-    /// deserialization.
+    /// Just enough bytes are decoded to construct the type. Any residual bytes
+    /// are ignored and no error is returned for them. The base64 decoder may
+    /// read ahead, so some residual bytes may be consumed from the read
+    /// implementation.
+    ///
+    /// Use [`ReadXdr::read_xdr_base64_to_end`] when the intent is for all bytes
+    /// in the read implementation to be consumed by the read.
     #[cfg(feature = "base64")]
     fn read_xdr_base64<R: Read>(r: &mut Limited<R>) -> Result<Self, Error> {
         let mut dec = Limited::new(
@@ -640,14 +645,10 @@ where
     /// XDR, and construct the type implementing this interface from those
     /// bytes.
     ///
-    /// Just enough bytes are read from the read implementation to construct the
-    /// type, and then confirm that no further bytes remain. To confirm no
-    /// further bytes remain additional bytes are attempted to be read from the
-    /// read implementation. If it is possible to read any residual bytes from
-    /// the read implementation an error is returned. The read implementation
-    /// may not be exhaustively read if there are residual bytes, and it is
-    /// considered undefined how many residual bytes or how much of the residual
-    /// buffer are consumed in this case.
+    /// Each call to `next` reads just enough bytes to construct one value.
+    /// Iteration ends when no more bytes can be read at the start of a value.
+    /// If the bytes run out part way through a value, or the bytes are
+    /// otherwise invalid, the iterator returns an error for that item.
     ///
     /// All implementations should continue if the read implementation returns
     /// [`ErrorKind::Interrupted`](std::io::ErrorKind::Interrupted).

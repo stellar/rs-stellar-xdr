@@ -39,6 +39,19 @@ fn test_skip_whitespace() -> Result<(), Error> {
     }
 
     {
+        // Unlike the to_end variant, read_xdr_base64 reads just enough to
+        // construct the type and does not error on residual bytes.
+        assert_eq!(
+            u32::read_xdr_base64(&mut Limited::new(Cursor::new(&v_base64), Limits::none())),
+            Ok(1)
+        );
+        assert_eq!(
+            u64::read_xdr_base64(&mut Limited::new(Cursor::new(&v_base64), Limits::none())),
+            Ok((1u64 << 32) | 2u64)
+        );
+    }
+
+    {
         let mut r = Limited::new(Cursor::new(&v_base64), Limits::none());
         let mut iter = u32::read_xdr_base64_iter(&mut r);
         assert_eq!(iter.next(), Some(Ok(1)),);

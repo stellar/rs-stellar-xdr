@@ -8,7 +8,6 @@
 #![allow(clippy::doc_lazy_continuation)]
 #![allow(clippy::unnecessary_semicolon)]
 #![allow(clippy::non_std_lazy_statics)]
-#![allow(unused_attributes)]
 
 //! Library and CLI containing types and functionality for working with Stellar
 //! XDR.

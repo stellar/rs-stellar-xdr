@@ -109,7 +109,6 @@ impl PartialEq for Error {
 
 #[cfg(feature = "std")]
 impl error::Error for Error {
-    #[must_use]
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
             Error::Invalid
@@ -178,7 +177,6 @@ impl fmt::Display for Error {
 pub struct ErrorLengthExceedsMax;
 
 impl From<ErrorLengthExceedsMax> for Error {
-    #[must_use]
     fn from(_: ErrorLengthExceedsMax) -> Self {
         Error::LengthExceedsMax
     }
@@ -200,7 +198,6 @@ impl From<TryFromSliceError> for Error {
 }
 
 impl From<core::str::Utf8Error> for Error {
-    #[must_use]
     fn from(e: core::str::Utf8Error) -> Self {
         Error::Utf8Error(e)
     }
@@ -208,7 +205,6 @@ impl From<core::str::Utf8Error> for Error {
 
 #[cfg(feature = "alloc")]
 impl From<FromUtf8Error> for Error {
-    #[must_use]
     fn from(e: FromUtf8Error) -> Self {
         Error::Utf8Error(e.utf8_error())
     }
@@ -216,7 +212,6 @@ impl From<FromUtf8Error> for Error {
 
 #[cfg(feature = "std")]
 impl From<io::Error> for Error {
-    #[must_use]
     fn from(e: io::Error) -> Self {
         Error::Io(e)
     }
@@ -224,7 +219,6 @@ impl From<io::Error> for Error {
 
 #[cfg(feature = "serde_json")]
 impl From<serde_json::Error> for Error {
-    #[must_use]
     fn from(e: serde_json::Error) -> Self {
         Error::Json(e)
     }
@@ -232,7 +226,6 @@ impl From<serde_json::Error> for Error {
 
 #[cfg(feature = "arbitrary")]
 impl From<arbitrary::Error> for Error {
-    #[must_use]
     fn from(e: arbitrary::Error) -> Self {
         Error::Arbitrary(e)
     }
@@ -246,6 +239,7 @@ impl From<Error> for () {
 /// name given to an identifier in an XDR enum, or the name given to the case in
 /// a union.
 pub trait Name {
+    #[must_use]
     fn name(&self) -> &'static str;
 }
 
@@ -253,6 +247,7 @@ pub trait Name {
 /// according to the discriminant, and exposes the value of the discriminant for
 /// that type, such as in an XDR union.
 pub trait Discriminant<D> {
+    #[must_use]
     fn discriminant(&self) -> D;
 }
 
@@ -1254,7 +1249,6 @@ impl<T: Clone> VecM<T, 1> {
 
 #[cfg(not(feature = "alloc"))]
 impl<T: Clone> From<VecM<T, 1>> for Option<T> {
-    #[must_use]
     fn from(v: VecM<T, 1>) -> Self {
         v.to_option()
     }
@@ -1270,7 +1264,6 @@ impl<T> VecM<T, 1> {
 
 #[cfg(feature = "alloc")]
 impl<T> From<VecM<T, 1>> for Option<T> {
-    #[must_use]
     fn from(v: VecM<T, 1>) -> Self {
         v.into_option()
     }
@@ -1290,7 +1283,6 @@ impl<T, const MAX: u32> TryFrom<Vec<T>> for VecM<T, MAX> {
 }
 
 impl<T, const MAX: u32> From<VecM<T, MAX>> for Vec<T> {
-    #[must_use]
     fn from(v: VecM<T, MAX>) -> Self {
         v.0
     }
@@ -1298,14 +1290,12 @@ impl<T, const MAX: u32> From<VecM<T, MAX>> for Vec<T> {
 
 #[cfg(feature = "alloc")]
 impl<T: Clone, const MAX: u32> From<&VecM<T, MAX>> for Vec<T> {
-    #[must_use]
     fn from(v: &VecM<T, MAX>) -> Self {
         v.0.clone()
     }
 }
 
 impl<T, const MAX: u32> AsRef<Vec<T>> for VecM<T, MAX> {
-    #[must_use]
     fn as_ref(&self) -> &Vec<T> {
         &self.0
     }
@@ -1336,12 +1326,10 @@ impl<T: Clone, const MAX: u32> TryFrom<&[T]> for VecM<T, MAX> {
 
 impl<T, const MAX: u32> AsRef<[T]> for VecM<T, MAX> {
     #[cfg(feature = "alloc")]
-    #[must_use]
     fn as_ref(&self) -> &[T] {
         self.0.as_ref()
     }
     #[cfg(not(feature = "alloc"))]
-    #[must_use]
     fn as_ref(&self) -> &[T] {
         self.0
     }
@@ -1771,7 +1759,6 @@ impl<const MAX: u32> TryFrom<Vec<u8>> for BytesM<MAX> {
 }
 
 impl<const MAX: u32> From<BytesM<MAX>> for Vec<u8> {
-    #[must_use]
     fn from(v: BytesM<MAX>) -> Self {
         v.0
     }
@@ -1779,14 +1766,12 @@ impl<const MAX: u32> From<BytesM<MAX>> for Vec<u8> {
 
 #[cfg(feature = "alloc")]
 impl<const MAX: u32> From<&BytesM<MAX>> for Vec<u8> {
-    #[must_use]
     fn from(v: &BytesM<MAX>) -> Self {
         v.0.clone()
     }
 }
 
 impl<const MAX: u32> AsRef<Vec<u8>> for BytesM<MAX> {
-    #[must_use]
     fn as_ref(&self) -> &Vec<u8> {
         &self.0
     }
@@ -1817,12 +1802,10 @@ impl<const MAX: u32> TryFrom<&[u8]> for BytesM<MAX> {
 
 impl<const MAX: u32> AsRef<[u8]> for BytesM<MAX> {
     #[cfg(feature = "alloc")]
-    #[must_use]
     fn as_ref(&self) -> &[u8] {
         self.0.as_ref()
     }
     #[cfg(not(feature = "alloc"))]
-    #[must_use]
     fn as_ref(&self) -> &[u8] {
         self.0
     }
@@ -2209,7 +2192,6 @@ impl<const MAX: u32> TryFrom<Vec<u8>> for StringM<MAX> {
 }
 
 impl<const MAX: u32> From<StringM<MAX>> for Vec<u8> {
-    #[must_use]
     fn from(v: StringM<MAX>) -> Self {
         v.0
     }
@@ -2217,14 +2199,12 @@ impl<const MAX: u32> From<StringM<MAX>> for Vec<u8> {
 
 #[cfg(feature = "alloc")]
 impl<const MAX: u32> From<&StringM<MAX>> for Vec<u8> {
-    #[must_use]
     fn from(v: &StringM<MAX>) -> Self {
         v.0.clone()
     }
 }
 
 impl<const MAX: u32> AsRef<Vec<u8>> for StringM<MAX> {
-    #[must_use]
     fn as_ref(&self) -> &Vec<u8> {
         &self.0
     }
@@ -2255,12 +2235,10 @@ impl<const MAX: u32> TryFrom<&[u8]> for StringM<MAX> {
 
 impl<const MAX: u32> AsRef<[u8]> for StringM<MAX> {
     #[cfg(feature = "alloc")]
-    #[must_use]
     fn as_ref(&self) -> &[u8] {
         self.0.as_ref()
     }
     #[cfg(not(feature = "alloc"))]
-    #[must_use]
     fn as_ref(&self) -> &[u8] {
         self.0
     }

@@ -565,3 +565,191 @@ fn test_enum_member_not_starting_with_digit_has_no_rename() {
 }"#,
     );
 }
+
+#[test]
+fn test_must_use_on_traits_and_inherent_methods() {
+    let output = generate_from_xdr(
+        r"
+        enum Color {
+            RED = 0,
+            GREEN = 1
+        };
+        union Choice switch (Color c) {
+            case RED:
+                int x;
+            case GREEN:
+                void;
+        };
+        typedef opaque FixedBytes[4];
+    ",
+    );
+
+    // Custom traits carry #[must_use] on the trait method declarations.
+    assert_contains(
+        &output,
+        r"pub trait Name {
+    #[must_use]
+    fn name(&self) -> &'static str;
+}",
+    );
+    assert_contains(
+        &output,
+        r"pub trait Discriminant<D> {
+    #[must_use]
+    fn discriminant(&self) -> D;
+}",
+    );
+    assert_contains(
+        &output,
+        r"pub trait Variants<V> {
+    fn variants() -> slice::Iter<'static, V>
+    where
+        V: Sized;
+}",
+    );
+
+    // Inherent methods retain #[must_use].
+    assert_contains(
+        &output,
+        r"impl FixedBytes {
+    #[must_use]
+    pub fn as_slice(&self) -> &[u8] {
+        &self.0
+    }
+}",
+    );
+}
+
+#[test]
+fn test_no_must_use_on_trait_impls() {
+    let output = generate_from_xdr(
+        r"
+        enum Color {
+            RED = 0,
+            GREEN = 1
+        };
+        union Choice switch (Color c) {
+            case RED:
+                int x;
+            case GREEN:
+                void;
+        };
+        typedef opaque FixedBytes[4];
+        typedef int VarInts<4>;
+    ",
+    );
+    assert_contains(
+        &output,
+        r"impl Name for Color {
+    fn name(&self) -> &'static str {
+        Self::name(self)
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl From<Color> for i32 {
+    fn from(e: Color) -> Self {
+        e as Self
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl Name for Choice {
+    fn name(&self) -> &'static str {
+        Self::name(self)
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl Discriminant<Color> for Choice {
+    fn discriminant(&self) -> Color {
+        Self::discriminant(self)
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r#"#[cfg(feature = "type_enum")]
+impl Name for TypeVariant {
+    fn name(&self) -> &'static str {
+        Self::name(self)
+    }
+}"#,
+    );
+    assert_contains(
+        &output,
+        r#"#[cfg(feature = "type_enum")]
+impl Name for Type {
+    fn name(&self) -> &'static str {
+        Self::name(self)
+    }
+}"#,
+    );
+}
+
+#[test]
+fn test_no_must_use_on_typedef_trait_impls() {
+    let output = generate_from_xdr(
+        r"
+        typedef opaque FixedBytes[4];
+        typedef int VarInts<4>;
+    ",
+    );
+
+    assert_contains(
+        &output,
+        r"impl From<FixedBytes> for [u8; 4] {
+    fn from(x: FixedBytes) -> Self {
+        x.0
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl From<[u8; 4]> for FixedBytes {
+    fn from(x: [u8; 4]) -> Self {
+        FixedBytes(x)
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl AsRef<[u8; 4]> for FixedBytes {
+    fn as_ref(&self) -> &[u8; 4] {
+        &self.0
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl AsRef<[u8]> for FixedBytes {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r"impl From<VarInts> for Vec<i32> {
+    fn from(x: VarInts) -> Self {
+        x.0.0
+    }
+}",
+    );
+    assert_contains(
+        &output,
+        r#"impl AsRef<[i32]> for VarInts {
+    #[cfg(feature = "alloc")]
+    fn as_ref(&self) -> &[i32] {
+        &self.0.0
+    }
+    #[cfg(not(feature = "alloc"))]
+    fn as_ref(&self) -> &[i32] {
+        self.0.0
+    }
+}"#,
+    );
+}
